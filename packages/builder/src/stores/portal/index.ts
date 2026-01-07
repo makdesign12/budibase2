@@ -26,5 +26,6 @@ export { clientAppsStore } from "./clientApps"
 export { bannerStore } from "./banners"
 export { appCreationStore } from "./appCreation"
 export { aiConfigsStore } from "./aiConfigs"
+export { vectorDbStore } from "./vectorDbs"
 
 export const sideBarCollapsed = writable(false)
