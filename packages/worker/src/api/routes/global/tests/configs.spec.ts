@@ -10,7 +10,7 @@ import { TestConfiguration, mocks, structures } from "../../../../tests"
 
 mocks.email.mock()
 
-const { google, smtp, settings, oidc } = structures.configs
+const { google, smtp, settings, oidc, translations } = structures.configs
 
 describe("configs", () => {
   const config = new TestConfiguration()
@@ -321,6 +321,40 @@ describe("configs", () => {
     })
   })
 
+  describe("translations", () => {
+    beforeEach(async () => {
+      await config.deleteConfig(ConfigType.TRANSLATIONS)
+      mocks.licenses.useTranslations()
+      mocks.pro.features.isTranslationsEnabled.mockResolvedValue(true)
+    })
+
+    afterEach(async () => {
+      await config.deleteConfig(ConfigType.TRANSLATIONS)
+      mocks.pro.features.isTranslationsEnabled.mockReset()
+    })
+
+    it("should save translations when feature enabled", async () => {
+      await saveConfig(translations({ "login.emailLabel": "Profile test" }))
+      const saved = await config.api.configs.getConfig(ConfigType.TRANSLATIONS)
+      expect(saved.config.locales.en.overrides["login.emailLabel"]).toEqual(
+        "Profile test"
+      )
+    })
+
+    it("should filter invalid override keys", async () => {
+      await saveConfig(translations({ invalid: "value" }))
+      const saved = await config.api.configs.getConfig(ConfigType.TRANSLATIONS)
+      expect(saved.config.locales.en.overrides).toEqual({})
+    })
+
+    it("should reject when translations feature disabled", async () => {
+      mocks.pro.features.isTranslationsEnabled.mockResolvedValue(false)
+      await expect(
+        saveConfig(translations({ "login.emailLabel": "Profile test" }))
+      ).rejects.toThrow("License does not allow translations")
+    })
+  })
+
   describe("GET /api/global/configs/checklist", () => {
     it("should return the correct checklist", async () => {
       await config.saveSmtpConfig()
@@ -370,6 +404,26 @@ describe("configs", () => {
       }
       delete body._rev
       expect(body).toEqual(expected)
+    })
+  })
+
+  describe("GET /api/global/configs/public/translations", () => {
+    beforeEach(async () => {
+      await config.deleteConfig(ConfigType.TRANSLATIONS)
+      mocks.licenses.useTranslations()
+      mocks.pro.features.isTranslationsEnabled.mockResolvedValue(true)
+    })
+
+    afterEach(async () => {
+      await config.deleteConfig(ConfigType.TRANSLATIONS)
+      mocks.pro.features.isTranslationsEnabled.mockReset()
+    })
+
+    it("should return translation overrides", async () => {
+      await saveConfig(translations({ "login.emailLabel": "Hello" }))
+      const res = await config.api.configs.getPublicTranslations()
+      expect(res.body.defaultLocale).toEqual("en")
+      expect(res.body.locales.en.overrides["login.emailLabel"]).toEqual("Hello")
     })
   })
 })
